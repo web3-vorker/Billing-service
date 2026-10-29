@@ -1,0 +1,91 @@
+name: saas-onboarding-sevice
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: onboarding-redis
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - redis_data:/data
+    command: [ "redis-server", "--appendonly", "yes" ]
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  onboarding-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: onboarding-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:///./data/dev.db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379/0
+      BACKEND_BASE_URL: ${BACKEND_BASE_URL:-http://host.docker.internal:8000}
+      GATEWAY_URL: ${GATEWAY_URL:-http://host.docker.internal:8005}
+      GATEWAY_BASE_URL: ${GATEWAY_BASE_URL:-http://host.docker.internal:8005}
+      ONBOARDING_BASE_URL: ${ONBOARDING_BASE_URL:-http://host.docker.internal:8003}
+      MOCK_PAYMENT_API_URL: http://mock-payment-provider:8010
+      MOCK_PROVIDER_WEBHOOK_URL: ${MOCK_PROVIDER_WEBHOOK_URL:-http://onboarding-api:8000/webhooks/mock}
+      LOG_LEVEL: INFO
+      PYTHONPATH: /app
+    command: uvicorn app.routers.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - .:/app
+      - onboarding_data:/app/data
+    restart: unless-stopped
+
+  mock-payment-provider:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: onboarding-mock-payment-provider
+    profiles: ["mock-payments"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-yookassa}
+      MOCK_PROVIDER_WEBHOOK_SECRET: ${MOCK_PROVIDER_WEBHOOK_SECRET:-}
+      MOCK_PAYMENT_PUBLIC_URL: ${MOCK_PAYMENT_PUBLIC_URL:-http://localhost:8010}
+      MOCK_PROVIDER_WEBHOOK_URL: ${MOCK_PROVIDER_WEBHOOK_URL:-http://onboarding-api:8000/webhooks/mock}
+    command: uvicorn app.mock_payment_provider:app --host 0.0.0.0 --port 8010
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      - .:/app
+    depends_on:
+      onboarding-api:
+        condition: service_started
+    restart: unless-stopped
+
+  onboarding-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: onboarding-bot
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379/0
+      ONBOARDING_BASE_URL: ${ONBOARDING_BASE_URL:-http://onboarding-api:8000}
+      LOG_LEVEL: INFO
+      PYTHONPATH: /app
+    command: python -m bot.bot
+    depends_on:
+      onboarding-api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  onboarding_data:

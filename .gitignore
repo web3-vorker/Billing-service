@@ -1,0 +1,56 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+site/
+*.egg-info/
+__init__.py
+__init__ copy.py
+brute_force.py
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test, coverage, and type-check caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+run_all.ps1
+
+# Local databases and runtime data
+*.db
+*.md
+*.sh
+*.json
+*.toml
+*.sqlite
+*.sqlite3
+data/
+logs/
+*.log
+*.sql
+
+# IDE and operating system files
+.vscode/
+.idea/
+.specstory
+.opencode
+.DS_Store
+Thumbs.db
+Desktop.ini
